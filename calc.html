@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Calculator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --bg: #050810;
+            --panel: #0a0f1e;
+            --glass: rgba(10, 20, 50, 0.6);
+            --border: rgba(0, 200, 255, 0.15);
+            --accent: #00c8ff;
+            --accent2: #ff3cac;
+            --text: #e0f7ff;
+            --btn-bg: rgba(0, 200, 255, 0.06);
+            --btn-hover: rgba(0, 200, 255, 0.18);
+            --btn-border: rgba(0, 200, 255, 0.25);
+            --op-bg: rgba(255, 60, 172, 0.08);
+            --op-hover: rgba(255, 60, 172, 0.22);
+            --glow: 0 0 20px rgba(0, 200, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 60px;
+        }
+
+        #scene-panel {
+            width: 280px;
+            height: 280px;
+            position: relative;
+        }
+
+        #three-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            box-shadow: var(--glow), inset 0 0 40px rgba(0, 200, 255, 0.05);
+        }
+
+        .scene-label {
+            text-align: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            letter-spacing: 4px;
+            color: var(--accent);
+            margin-top: 12px;
+            opacity: 0.6;
+        }
+
+        .calc {
+            width: 300px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            box-shadow: var(--glow), 0 40px 80px rgba(0, 0, 0, 0.6);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .calc::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 20%;
+            right: 20%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .calc-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            letter-spacing: 5px;
+            color: var(--accent);
+            opacity: 0.5;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .display {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            text-align: right;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .display::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 200, 255, 0.4), transparent);
+        }
+
+        .display-expr {
+            font-size: 11px;
+            color: rgba(0, 200, 255, 0.4);
+            min-height: 16px;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .display-val {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text);
+            text-shadow: 0 0 20px rgba(0, 200, 255, 0.5);
+            letter-spacing: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: all 0.1s ease;
+        }
+
+        .display-val.pulse {
+            color: var(--accent);
+            text-shadow: 0 0 30px var(--accent);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .btn {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 16px;
+            padding: 16px 0;
+            border: 1px solid var(--btn-border);
+            border-radius: 10px;
+            background: var(--btn-bg);
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            position: relative;
+            overflow: hidden;
+            letter-spacing: 1px;
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(0, 200, 255, 0.3), transparent 70%);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--btn-hover);
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(0, 200, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .btn:hover::after {
+            opacity: 1;
+        }
+
+        .btn:active {
+            transform: scale(0.95) translateY(0);
+            box-shadow: 0 0 20px rgba(0, 200, 255, 0.4);
+        }
+
+        .btn.op {
+            background: var(--op-bg);
+            border-color: rgba(255, 60, 172, 0.25);
+            color: var(--accent2);
+        }
+
+        .btn.op:hover {
+            background: var(--op-hover);
+            border-color: var(--accent2);
+            box-shadow: 0 0 12px rgba(255, 60, 172, 0.3);
+        }
+
+        .btn.op::after {
+            background: radial-gradient(circle at center, rgba(255, 60, 172, 0.3), transparent 70%);
+        }
+
+        .btn.eq {
+            background: linear-gradient(135deg, rgba(0, 200, 255, 0.2), rgba(0, 200, 255, 0.08));
+            border-color: var(--accent);
+            color: var(--accent);
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            box-shadow: 0 0 15px rgba(0, 200, 255, 0.15);
+        }
+
+        .btn.eq:hover {
+            background: linear-gradient(135deg, rgba(0, 200, 255, 0.35), rgba(0, 200, 255, 0.15));
+            box-shadow: 0 0 25px rgba(0, 200, 255, 0.4);
+        }
+
+        .btn.clear {
+            color: #ff6b6b;
+            border-color: rgba(255, 107, 107, 0.25);
+            background: rgba(255, 107, 107, 0.06);
+        }
+
+        .btn.clear:hover {
+            background: rgba(255, 107, 107, 0.18);
+            border-color: #ff6b6b;
+            box-shadow: 0 0 12px rgba(255, 107, 107, 0.3);
+        }
+
+        .btn.span2 {
+            grid-column: span 2;
+        }
+
+        .calc::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 0, 0, 0.03) 2px,
+                    rgba(0, 0, 0, 0.03) 4px);
+            pointer-events: none;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="canvas-bg"></canvas>
+
+    <div class="wrapper">
+        <div id="scene-panel">
+            <canvas id="three-canvas"></canvas>
+            <div class="scene-label">QUANTUM · CORE · v2.4</div>
+        </div>
+
+        <div class="calc">
+            <div class="calc-title">◈ CALC · 3D · SYSTEM ◈</div>
+            <div class="display">
+                <div class="display-expr" id="expr"></div>
+                <div class="display-val" id="display">0</div>
+            </div>
+            <div class="grid">
+                <button class="btn clear" onclick="clearAll()">AC</button>
+                <button class="btn clear" onclick="backspace()">⌫</button>
+                <button class="btn op" onclick="inputOp('%')">%</button>
+                <button class="btn op" onclick="inputOp('/')">÷</button>
+
+                <button class="btn" onclick="inputNum('7')">7</button>
+                <button class="btn" onclick="inputNum('8')">8</button>
+                <button class="btn" onclick="inputNum('9')">9</button>
+                <button class="btn op" onclick="inputOp('*')">×</button>
+
+                <button class="btn" onclick="inputNum('4')">4</button>
+                <button class="btn" onclick="inputNum('5')">5</button>
+                <button class="btn" onclick="inputNum('6')">6</button>
+                <button class="btn op" onclick="inputOp('-')">−</button>
+
+                <button class="btn" onclick="inputNum('1')">1</button>
+                <button class="btn" onclick="inputNum('2')">2</button>
+                <button class="btn" onclick="inputNum('3')">3</button>
+                <button class="btn op" onclick="inputOp('+')">+</button>
+
+                <button class="btn span2" onclick="inputNum('0')">0</button>
+                <button class="btn" onclick="inputDot()">.</button>
+                <button class="btn eq" onclick="calculate()">=</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ─── CALCULATOR LOGIC ───────────────────────────────────────────────
+        let current = '0', expression = '', shouldReset = false;
+
+        const disp = document.getElementById('display');
+        const expr = document.getElementById('expr');
+
+        function updateDisplay(val) {
+            disp.textContent = val;
+            disp.classList.add('pulse');
+            setTimeout(() => disp.classList.remove('pulse'), 150);
+        }
+
+        function inputNum(n) {
+            if (shouldReset) { current = n; shouldReset = false; }
+            else current = current === '0' ? n : current + n;
+            updateDisplay(current);
+            triggerPulse();
+        }
+
+        function inputDot() {
+            if (shouldReset) { current = '0.'; shouldReset = false; }
+            else if (!current.includes('.')) current += '.';
+            updateDisplay(current);
+        }
+
+        function inputOp(op) {
+            expression = current + ' ' + opSymbol(op) + ' ';
+            expr.textContent = expression;
+            expression = current + op;
+            shouldReset = true;
+            triggerPulse();
+        }
+
+        function opSymbol(op) {
+            return { '*': '×', '/': '÷', '+': '+', '-': '−', '%': '%' }[op] || op;
+        }
+
+        function calculate() {
+            if (!expression) return;
+            const full = expression + current;
+            expr.textContent = full.replace('*', '×').replace('/', '÷') + ' =';
+            try {
+                let result = Function('"use strict"; return (' + full + ')')();
+                result = parseFloat(result.toFixed(10));
+                current = String(result);
+                updateDisplay(current);
+                expression = '';
+                shouldReset = true;
+                triggerBurst();
+            } catch {
+                updateDisplay('ERROR');
+                setTimeout(() => { updateDisplay('0'); current = '0'; }, 1200);
+            }
+        }
+
+        function clearAll() {
+            current = '0'; expression = '';
+            expr.textContent = '';
+            updateDisplay('0');
+            triggerPulse();
+        }
+
+        function backspace() {
+            if (shouldReset) return;
+            current = current.length > 1 ? current.slice(0, -1) : '0';
+            updateDisplay(current);
+        }
+
+        // ─── THREE.JS BACKGROUND ────────────────────────────────────────────
+        const bgCanvas = document.getElementById('canvas-bg');
+        const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true });
+        bgRenderer.setSize(window.innerWidth, window.innerHeight);
+        bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const bgScene = new THREE.Scene();
+        const bgCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        bgCamera.position.z = 30;
+
+        const particleCount = 800;
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount * 3; i++) positions[i] = (Math.random() - 0.5) * 80;
+        const particleGeo = new THREE.BufferGeometry();
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0x00c8ff, size: 0.15, transparent: true, opacity: 0.4 });
+        bgScene.add(new THREE.Points(particleGeo, particleMat));
+
+        const gridHelper = new THREE.GridHelper(60, 20, 0x00c8ff, 0x001a2e);
+        gridHelper.position.y = -15;
+        bgScene.add(gridHelper);
+
+        // ─── THREE.JS MAIN OBJECT ───────────────────────────────────────────
+        const threeCanvas = document.getElementById('three-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, alpha: true, antialias: true });
+        renderer.setSize(280, 280);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+        camera.position.z = 4;
+
+        const geo = new THREE.IcosahedronGeometry(1.2, 1);
+        const mat = new THREE.MeshStandardMaterial({
+            color: 0x00c8ff, emissive: 0x002244, metalness: 0.8,
+            roughness: 0.2, transparent: true, opacity: 0.85
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x00c8ff, wireframe: true, transparent: true, opacity: 0.25 });
+        const wire = new THREE.Mesh(geo, wireMat);
+        wire.scale.setScalar(1.01);
+        scene.add(wire);
+
+        const innerGeo = new THREE.SphereGeometry(0.6, 16, 16);
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0xff3cac, transparent: true, opacity: 0.15 });
+        scene.add(new THREE.Mesh(innerGeo, innerMat));
+
+        scene.add(new THREE.AmbientLight(0x001133, 2));
+        const light1 = new THREE.PointLight(0x00c8ff, 3, 10);
+        light1.position.set(3, 3, 3);
+        scene.add(light1);
+        const light2 = new THREE.PointLight(0xff3cac, 2, 10);
+        light2.position.set(-3, -2, 2);
+        scene.add(light2);
+
+        const ringGeo = new THREE.TorusGeometry(1.8, 0.02, 8, 60);
+        const ring1 = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x00c8ff, transparent: true, opacity: 0.3 }));
+        ring1.rotation.x = Math.PI / 3;
+        scene.add(ring1);
+
+        const ring2 = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff3cac, transparent: true, opacity: 0.2 }));
+        ring2.rotation.x = Math.PI / 6;
+        ring2.rotation.z = Math.PI / 4;
+        scene.add(ring2);
+
+        // ─── INTERACTION ────────────────────────────────────────────────────
+        let burstActive = false, pulseActive = false, burstScale = 1;
+
+        function triggerPulse() { pulseActive = true; setTimeout(() => pulseActive = false, 300); }
+        function triggerBurst() { burstActive = true; setTimeout(() => burstActive = false, 600); }
+
+        // ─── ANIMATION LOOP ─────────────────────────────────────────────────
+        let t = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            t += 0.01;
+
+            mesh.rotation.x += 0.005;
+            mesh.rotation.y += 0.008;
+            wire.rotation.x = mesh.rotation.x;
+            wire.rotation.y = mesh.rotation.y;
+
+            if (burstActive) {
+                burstScale += 0.05;
+                mesh.scale.setScalar(Math.min(burstScale, 1.3));
+                light1.intensity = 6; light2.intensity = 5;
+            } else {
+                burstScale = 1;
+                const s = 1 + Math.sin(t * 2) * 0.04 + (pulseActive ? 0.08 : 0);
+                mesh.scale.setScalar(s);
+                wire.scale.setScalar(s * 1.01);
+                light1.intensity = 3 + Math.sin(t) * 0.5;
+                light2.intensity = 2 + Math.cos(t * 1.3) * 0.5;
+            }
+
+            ring1.rotation.z += 0.01;
+            ring2.rotation.y += 0.015;
+            light1.position.x = Math.sin(t) * 3;
+            light1.position.z = Math.cos(t) * 3;
+
+            gridHelper.rotation.y += 0.001;
+            particleMat.opacity = 0.3 + Math.sin(t * 0.5) * 0.1;
+
+            renderer.render(scene, camera);
+            bgRenderer.render(bgScene, bgCamera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            bgRenderer.setSize(window.innerWidth, window.innerHeight);
+            bgCamera.aspect = window.innerWidth / window.innerHeight;
+            bgCamera.updateProjectionMatrix();
+        });
+
+        // ─── KEYBOARD SUPPORT ───────────────────────────────────────────────
+        document.addEventListener('keydown', e => {
+            if ('0123456789'.includes(e.key)) inputNum(e.key);
+            else if (e.key === '.') inputDot();
+            else if (['+', '-', '*', '/'].includes(e.key)) inputOp(e.key);
+            else if (e.key === 'Enter' || e.key === '=') calculate();
+            else if (e.key === 'Backspace') backspace();
+            else if (e.key === 'Escape') clearAll();
+            else if (e.key === '%') inputOp('%');
+        });
+    </script>
+</body>
+
+</html>
